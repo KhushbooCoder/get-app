@@ -1,130 +1,97 @@
-const express = require('express');
-const { request } = require('node:http');
-const app= express();
+const express=require('express');
+const app=express();
+const db=require('./db');
 app.use(express.json());
 
-let users=[
- { id: 1, name: "Ram", age: 18, address: "Sonho" },
-{ id: 2, name: "Ritik", age: 16, address: "Amnour" },
-{ id: 3, name: "Visal", age: 17, address: "Lachhi" },
-{ id: 4, name: "Amit", age: 19, address: "Patna" },
-{ id: 5, name: "Sohan", age: 20, address: "Chapra" },
-{ id: 6, name: "Karan", age: 18, address: "Siwan" }
-]
+// Register 
 
-//get
+app.post('/register/teachers',(req, res) => {
+    const { name, email, password} = req.body;
 
-app.get('/users',(request,response)=>{
-  response.status(200).json(
-    {message: "fetch data succesfully", usersData: users})
+    const sqlQ = "INSERT INTO teachers(name,email,password) VALUES(?,?,?)";
+
+    db.query(sqlQ, [name, email,password], (error, result) => {
+        if (error) {
+            return res.status(500).json({
+                message: "Server Internal Error",
+                error: error
+            });
+        }
+        res.status(201).json({
+            message: "teachers Register Successfully"
+        });
+    });
 });
 
-//get by id
+// Get All 
 
-app.get('/user/:id',(request,response)=>{
-  const userId=parseInt(request.params.id)
-  const user=users.find(user=>user.id===userId);
-  if(!user){
-      response.status(404).json({
-    message:"user Not Found",
-  })
-  }
-  else{
-response.status(201).json({
-    message:"Fetch Data Successfully",
-    usersData:user
-  })
-  }
-});
-
-//Get By Name
-
-app.get('/user/name/:name',(request,response)=>{
-const userName=request.params.name;
-const user =users.find(user=>user.name===userName);
-
-if(!user){
-    response.status(404).json({
-        message:"User No found",
+app.get('/AllTeachers',(request,response)=>{
+   
+    const sqlQ="SELECT * FROM teachers";
+    db.query(sqlQ,(error,results)=>{
+        if(error){
+           return response.json({
+                message:"Errors: "+error
+            })
+        }
+       return response.json({
+            message:"All teachers Fetched",
+            results
+        })
     })
-}
-else{
-    response.status(201).json({
-        message:"fatch data Successfully",
-        usersData:user
-    })
-}
+    
 })
 
-// Add new user
+//Update 
 
-  app.post('/addnewuser',(request,response)=>{
-    const user=request.body;
-    users.push(user);
+app.put('/updateteacher/:id', (request, response) => {
+    const tId = parseInt(request.params.id);
+    const { name, email, password } = request.body;
 
-    response.status(201).json({
-      message: "New user added succesfully",
-      newUser: user
-    });
-  });
+    const sqlQ = "UPDATE teachers SET name=?, email=?, password=? WHERE id=?";
+    db.query(sqlQ, [name, email, password, tId], (error, result) => {
 
-  // patch
-
-  app.patch('/ChangeUserName/:id', (request,response)=>{
-  const id=parseInt(request.params.id);
-  const user=users.find(user=>user.id===id);
-  
-  if(!user){
-    response.status(404).json({message:"User not found"});
-  }
-
-  if(request.body.name){
-    user.name=request.body.name }
-
-    response.status(201).json({
-      message: "User Update successfully", user: user
+        if (error) {
+            return response.status(500).json({
+                message: "Server Internal Error"
+            });
+        }
+        if (result.affectedRows === 0) {
+            return response.status(404).json({
+                message: "User Not Found"
+            });
+        }
+        return response.status(200).json({
+            message: "teacher Updated Successfully",
+            teacher: { tId, name, email, password}
+        });
     });
 });
 
-//put
+//Delate 
 
-app.put('/updateUser/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    const { name, age, address } = req.body;
-    const index = users.findIndex(u => u.id === id);
+app.delete('/deleteteacher/id/:id',(request,respnse)=>{
+const tId=parseInt(request.params.id);
+const sqlQ="DELETE FROM teachers WHERE id=?";
 
-    if (index === -1) {
-        res.json({ message: "User not found" });
-    }
-    users[index] = { id, name, age, address };
+db.query(sqlQ,[tId],(error,result)=>{
+   if(error){
+            response.status(500).json({message:"Server internal Errors:"+error})
+        }
+        if(result.affectedRows===0){
+   respnse.status(404).json({
+        message:"teacher Not Found"
+    }) 
+        }
+        else{     
+ respnse.status(201).json({
+        message:"teacher Deleted Successfully",
+        tId
+    }) 
+        }
+})
+})
 
-
-    res.json({
-        message: "User Update successfully",
-        user: users[index]
-    });
-});
-
-
-//delate user
-
-app.delete('/deleteuser/:id', (req, res) => {
-  const userId = parseInt(req.params.id);  
-
-  const userIndex = users.findIndex(user => user.id === userId);
-
-  if (userIndex === -1) {
-    return res.status(404).json({ message: "user not found!" });
-  }
-
-  const deleteduser = users.splice(userIndex, 1); 
-
-  res.json({
-    message: "user deleted successfully!",
-    deletedData: deleteduser[0]
-  });
-});
-
-app.listen(3000,()=>{
-    console.log("server is running....");
+app.listen(5000, () => {
+    console.log("5000 Server is Running...")
 })
